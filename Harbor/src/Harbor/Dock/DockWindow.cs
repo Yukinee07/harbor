@@ -104,6 +104,8 @@ internal sealed class DockWindow : NativeWindow
     public event Action? DisplayChanged;
     /// <summary>Asked each time the quick panel opens, because the dock doesn't own wallpaper settings.</summary>
     public Func<WallpaperMode>? CurrentWallpaperMode { get; set; }
+    /// <summary>What dragging something onto an item would do. The controller knows; the dock only knows where things are.</summary>
+    public Func<DockItem, DropSpot?>? DropSpotFor { get; set; }
 
     /// <summary>Which screen this dock is on, by a name that stays the same while screens come and go.</summary>
     public string DeviceName { get; }
@@ -148,7 +150,20 @@ internal sealed class DockWindow : NativeWindow
         BuildVisualTree();
         Relayout(animate: false);
         Native.ShowWindow(Handle, Native.SW_SHOWNA);
+        _drops = new DropRelay(Handle, FindDropSpot);
     }
+
+    readonly DropRelay _drops;
+
+    DropSpot? FindDropSpot(Native.POINT pt)
+    {
+        if (_autoHidden || _hiddenByFullscreen) return null;
+        OnCursor(); // keeps the icons swelling under the pointer, as they do without anything in hand
+        return HitTest(pt.X - _winX, pt.Y - _winY) is { } slot ? DropSpotFor?.Invoke(slot.Item) : null;
+    }
+
+    /// <summary>For the developer test, which plays the part of an app dragging files.</summary>
+    internal DropRelay DropsForTest => _drops;
 
     /// <summary>
     /// Raw input lets us see the cursor while the window is click-through, without a global hook. Windows only delivers
@@ -1509,6 +1524,7 @@ internal sealed class DockWindow : NativeWindow
 
     public override void Dispose()
     {
+        _drops.Dispose();
         s_docks.Remove(this);
         if (s_docks.Count > 0) s_docks[0].ListenForPointer(); // this window may have been the one getting it
         _panel.Dispose();

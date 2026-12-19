@@ -208,6 +208,22 @@ internal static class ShellInterop
         catch { return null; }
     }
 
+    /// <summary>Windows' own handler for dropping files on a folder, a program or the Recycle Bin.</summary>
+    public static DropRelay.IDropTarget? GetDropTarget(string parsingName)
+    {
+        var iid = typeof(IShellItem).GUID;
+        if (SHCreateItemFromParsingName(parsingName, IntPtr.Zero, ref iid, out var item) < 0 || item == null) return null;
+        try
+        {
+            var bhid = new Guid("3981e225-f559-11d3-8e3a-00c04f6837d5"); // BHID_SFUIObject
+            var iidTarget = typeof(DropRelay.IDropTarget).GUID;
+            if (item.BindToHandler(IntPtr.Zero, ref bhid, ref iidTarget, out IntPtr p) < 0 || p == IntPtr.Zero) return null;
+            try { return (DropRelay.IDropTarget)Marshal.GetObjectForIUnknown(p); }
+            finally { Marshal.Release(p); }
+        }
+        finally { Marshal.ReleaseComObject(item); }
+    }
+
     static string? TakeString(IShellItem item, uint sigdn)
     {
         if (item.GetDisplayName(sigdn, out IntPtr p) < 0 || p == IntPtr.Zero) return null;
