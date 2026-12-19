@@ -45,8 +45,6 @@ internal sealed class DockController : IDisposable
     public event Action<DockWindow, DockItem?, Native.POINT>? ContextMenuRequested;
     public event Action<DockWindow, DockItem?>? HoverItemChanged;
     public event Action<DockWindow, DockItem>? ItemPressed;
-    /// <summary>An app with several windows was clicked: let the user say which one.</summary>
-    public event Action<DockWindow, DockItem>? ChooseWindow;
     public event Action<WallpaperMode>? WallpaperModeChosen;
     /// <summary>A dock is about to go away because its screen did.</summary>
     public event Action? DocksChanged;
@@ -161,8 +159,7 @@ internal sealed class DockController : IDisposable
             _pressedWasActive = item.IsActive;
             ItemPressed?.Invoke(dock, item);
         };
-        dock.ItemInvoked += (item, button) => OnInvoked(dock, item, button);
-        dock.DropSpotFor = item => DropSpotFor(dock, item);
+        dock.ItemInvoked += OnInvoked;
         dock.ContextMenuRequested += (item, pt) => ContextMenuRequested?.Invoke(dock, item, pt);
         dock.HoverItemChanged += item => HoverItemChanged?.Invoke(dock, item);
         dock.IconSizeWheel += OnIconSizeWheel;
@@ -409,30 +406,7 @@ internal sealed class DockController : IDisposable
 
     // ------------------------------------------------------------------ actions
 
-    /// <summary>
-    /// A folder window, the Recycle Bin or a pinned folder takes the files itself, and a program that isn't running opens them.
-    /// For anything that's open, resting on the icon brings it forward so the files can be dropped inside it.
-    /// </summary>
-    DropSpot? DropSpotFor(DockWindow dock, DockItem item)
-    {
-        if (item.Kind == DockItemKind.RecycleBin) return new DropSpot(item.Key, RecycleBinId, null);
-        if (item.Kind != DockItemKind.App) return null;
-        var windows = item.Windows.Where(Native.IsWindow).ToList();
-        if (windows.Count == 0)
-        {
-            string? path = item.Pin?.Path ?? item.ExePath;
-            return path != null && (File.Exists(path) || Directory.Exists(path)) ? new DropSpot(item.Key, path, null) : null;
-        }
-        if (windows.Count > 1) return new DropSpot(item.Key, null, () => ChooseWindow?.Invoke(dock, item));
-        var only = windows[0];
-        return new DropSpot(item.Key, ExplorerWindows.IsFolderWindow(only) ? ExplorerWindows.FolderOf(only) : null, () =>
-        {
-            ItemPressed?.Invoke(dock, item); // closes the preview, as a click does
-            WindowActions.Activate(only);
-        });
-    }
-
-    void OnInvoked(DockWindow dock, DockItem item, DockButton button)
+    void OnInvoked(DockItem item, DockButton button)
     {
         switch (item.Kind)
         {
@@ -466,9 +440,21 @@ internal sealed class DockController : IDisposable
         var windows = item.Windows.Where(Native.IsWindow).ToList();
         if (windows.Count == 0) { Launch(item); return; }
 
-        if (windows.Count > 1) ChooseWindow?.Invoke(dock, item);
-        else if (_pressedWasActive && !Native.IsIconic(windows[0])) WindowActions.Minimize(windows[0]);
-        else WindowActions.Activate(windows[0]);
+        if (_pressedWasActive && !windows.Any(Native.IsIconic))
+        {
+            if (windows.Count == 1)
+            {
+                WindowActions.Minimize(windows[0]);
+                return;
+            }
+            // Several windows: cycle through them in a stable order, like Alt+` on macOS.
+            var stable = Tracker.Windows.Where(w => windows.Contains(w.Hwnd)).OrderBy(w => w.FirstSeenTick).Select(w => w.Hwnd).ToList();
+            var fgRoot = Native.GetAncestor(Native.GetForegroundWindow(), Native.GA_ROOTOWNER);
+            int i = stable.IndexOf(fgRoot);
+            WindowActions.Activate(stable[(i + 1) % stable.Count]);
+            return;
+        }
+        WindowActions.Activate(windows[0]);
     }
 
     public void Launch(DockItem item, bool asAdmin = false)

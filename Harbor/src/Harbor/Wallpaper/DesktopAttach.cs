@@ -63,10 +63,7 @@ internal static class DesktopAttach
         style = (style & ~(Native.WS_POPUP | Native.WS_CAPTION | Native.WS_THICKFRAME | Native.WS_CLIPSIBLINGS)) | Native.WS_CHILD;
         Native.SetWindowLongPtr(hwnd, Native.GWL_STYLE, (IntPtr)style);
         uint ex = Native.GetExStyle(hwnd) | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE;
-        // Windows lets clicks fall through the empty parts of the raised desktop's icon layer to whatever is beneath, which
-        // is this window. Answering HTTRANSPARENT doesn't pass them on, because that only works between windows of one thread,
-        // so layered and transparent together keep the mouse from seeing it at all. DesktopClicks takes it from there.
-        if (target.Raised) ex |= Native.WS_EX_LAYERED | Native.WS_EX_TRANSPARENT;
+        if (target.Raised) ex |= Native.WS_EX_LAYERED;
         Native.SetExStyle(hwnd, ex);
         if (target.Raised) Native.SetLayeredWindowAttributes(hwnd, 0, 255, 0x2 /* LWA_ALPHA */);
 

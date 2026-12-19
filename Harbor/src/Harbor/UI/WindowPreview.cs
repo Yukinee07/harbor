@@ -47,7 +47,6 @@ internal sealed class WindowPreview : Window
     IntPtr _hwnd;
     Native.RECT _anchor;
     bool _reflowWhenPointerLeaves;
-    DropRelay? _drops;
 
     public DockItem? Item { get; private set; }
     public event Action<IntPtr>? WindowChosen;
@@ -79,7 +78,6 @@ internal sealed class WindowPreview : Window
             Native.SetDwmInt(_hwnd, Native.DWMWA_WINDOW_CORNER_PREFERENCE, 2);
             Native.SetDwmInt(_hwnd, Native.DWMWA_USE_IMMERSIVE_DARK_MODE, ThemeManager.IsDark ? 1 : 0);
             Native.SetDwmInt(_hwnd, Native.DWMWA_SYSTEMBACKDROP_TYPE, 3); // transient acrylic
-            _drops = new DropRelay(_hwnd, FindDropSpot);
         };
         MouseLeave += (_, _) =>
         {
@@ -88,30 +86,6 @@ internal sealed class WindowPreview : Window
             Arrange();
         };
     }
-
-    /// <summary>Files can be dropped on a folder's picture; resting on any picture opens that window to drop inside it.</summary>
-    DropSpot? FindDropSpot(Native.POINT pt)
-    {
-        foreach (var t in _tiles)
-        {
-            var topLeft = t.Frame.PointToScreen(new Point(0, 0));
-            var bottomRight = t.Frame.PointToScreen(new Point(t.Frame.ActualWidth, t.Frame.ActualHeight));
-            if (pt.X < topLeft.X || pt.X >= bottomRight.X || pt.Y < topLeft.Y || pt.Y >= bottomRight.Y) continue;
-            var hwnd = t.Window;
-            return new DropSpot(hwnd.ToString(), ExplorerWindows.IsFolderWindow(hwnd) ? ExplorerWindows.FolderOf(hwnd) : null,
-                () => WindowChosen?.Invoke(hwnd),
-                on => t.Frame.Background = on ? (Brush)FindResource("H.Hover") : Brushes.Transparent);
-        }
-        return null;
-    }
-
-    /// <summary>For the developer test: the middle of each picture, with the window it stands for.</summary>
-    internal IEnumerable<(IntPtr Window, Native.POINT Centre)> TilesForTest() => _tiles.Select(t =>
-    {
-        var p = t.Frame.PointToScreen(new Point(t.Frame.ActualWidth / 2, t.Frame.ActualHeight / 2));
-        return (t.Window, new Native.POINT { X = (int)p.X, Y = (int)p.Y });
-    });
-    internal DropRelay? DropsForTest => _drops;
 
     /// <summary>Shows (or switches to) the windows of <paramref name="item"/>, centred above <paramref name="anchor"/> (physical px).</summary>
     public void ShowFor(DockItem item, Native.RECT anchor)
@@ -303,7 +277,6 @@ internal sealed class WindowPreview : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        _drops?.Dispose();
         ClearTiles();
         base.OnClosed(e);
     }
