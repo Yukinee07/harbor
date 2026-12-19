@@ -98,7 +98,14 @@ internal sealed class DesktopClicks : IDisposable
                 _layer.Open(r);
                 uint style = Native.GetStyle(_layer.Handle);
                 Native.SetWindowLongPtr(_layer.Handle, Native.GWL_STYLE, (IntPtr)((style & ~Native.WS_POPUP) | Native.WS_CHILD));
-                Native.SetParent(_layer.Handle, desktop);
+                if (Native.SetParent(_layer.Handle, desktop) == IntPtr.Zero)
+                {
+                    // Not attached, it would be an ordinary window the size of every screen. Never show that; try again next time.
+                    Log.Warn("Could not attach to the desktop, so its clicks aren't being passed on yet");
+                    _layer.Dispose();
+                    _layer = null;
+                    return;
+                }
                 Log.Info("Desktop clicks are being passed to the icons");
             }
             Native.SetWindowPos(_layer!.Handle, icons, 0, 0, r.Width, r.Height, Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW | Native.SWP_FRAMECHANGED);
@@ -108,8 +115,13 @@ internal sealed class DesktopClicks : IDisposable
 
     public void Dispose()
     {
-        _dispatcher?.Invoke(() => _layer?.Dispose());
-        _dispatcher?.InvokeShutdown();
+        // Destroying a child of Explorer's window waits on Explorer. Don't wait for longer than a second in case it has hung:
+        // the taskbar is still to be put back, and the window goes when the process does.
+        _dispatcher?.BeginInvoke(() =>
+        {
+            _layer?.Dispose();
+            _dispatcher.InvokeShutdown();
+        });
         _thread.Join(1000);
     }
 }

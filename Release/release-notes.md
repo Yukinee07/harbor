@@ -2,7 +2,7 @@ A floating dock and live wallpaper for Windows, made by Yusuf Yunus.
 
 ## Install
 
-Download `Harbor-Setup-1.4.1.exe` below and run it. It needs no admin rights and nothing else installed.
+Download `Harbor-Setup-1.4.2.exe` below and run it. It needs no admin rights and nothing else installed.
 
 The installer isn't code signed, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
 
@@ -14,4 +14,4 @@ The installer isn't code signed, so Windows may show "Windows protected your PC"
 
 ## Check the download
 
-SHA-256: `6f20fc96cbecacb80c2c7673cacc7f24728301d72e6ebccdc04a49725bdba508`
+SHA-256: `03fe94a6c9c5334fb1c8a6c823233a5c8834f7723cefca84160c4598a341a278`
