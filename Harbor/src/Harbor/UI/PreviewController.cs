@@ -19,6 +19,7 @@ internal sealed class PreviewController
     WindowPreview? _preview;
     DockWindow? _source, _hoveredOn;
     DockItem? _hovered;
+    bool _chosenByClick;
 
     public bool Enabled { get; set; } = true;
 
@@ -31,9 +32,32 @@ internal sealed class PreviewController
         };
         _watch.Tick += (_, _) => Watch();
         dock.HoverItemChanged += OnHover;
-        dock.ItemPressed += (_, _) => Close();
+        dock.ItemPressed += (source, item) =>
+        {
+            // Pressing an app with several windows is about to ask for this same preview, so don't blink it away first.
+            if (IsShowing(source, item) && item.Windows.Count(Native.IsWindow) > 1) return;
+            Close();
+        };
+        dock.ChooseWindow += Choose;
         dock.ContextMenuRequested += (_, _, _) => Close();
         dock.DocksChanged += Close;
+    }
+
+    internal WindowPreview? PreviewForTest => _preview is { IsVisible: true } ? _preview : null;
+
+    bool IsShowing(DockWindow dock, DockItem item) => _preview is { IsVisible: true } && _source == dock && _preview.Item?.Key == item.Key;
+
+    /// <summary>
+    /// Shows an app's windows straight away to pick from, even with hover previews turned off. Clicking again puts it away,
+    /// but not if hovering was what opened it: that click is the first time it was asked for.
+    /// </summary>
+    void Choose(DockWindow dock, DockItem item)
+    {
+        _openTimer.Stop();
+        bool showing = IsShowing(dock, item);
+        if (showing && _chosenByClick) { Close(); return; }
+        if (!showing) Open(dock, item);
+        _chosenByClick = true;
     }
 
     static bool HasWindows(DockItem? item) => item is { Kind: DockItemKind.App } && item.Windows.Any(Native.IsWindow);
@@ -65,6 +89,7 @@ internal sealed class PreviewController
             _preview = new WindowPreview();
             _preview.WindowChosen += hwnd => { Close(); WindowActions.Activate(hwnd); };
         }
+        _chosenByClick = false;
         _preview.ShowFor(item, rect.Value);
         if (!_preview.IsVisible) return;
         if (_source != dock) _source?.SetPreviewOpen(false);

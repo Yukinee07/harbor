@@ -232,6 +232,10 @@ public partial class App : Application
                 if (item == null) Log.Info("Item test: items are " + string.Join(", ", _dock.Items.Select(i => i.Kind + ":" + i.Name + ":" + (i.ExePath ?? "-") + ":" + i.Windows.Count)));
                 Log.Info($"Item test: {exe} found={item != null} active={item?.IsActive} x={(r?.Left + r?.Right) / 2} y={(r?.Top + r?.Bottom) / 2}");
             });
+        // --test-drop <exe> <file> <folder> [seconds]: plays an app dragging that file onto the app's dock icon, and from there onto
+        // the picture of the window showing that folder if there are several. Only ever moves the file it's given.
+        if (args.Contains("--test-drop"))
+            After(Number("--test-drop", 4, 5), () => TestDrop(Arg("--test-drop", 1)!, Arg("--test-drop", 2)!, Arg("--test-drop", 3)!, After));
         if (args.Contains("--test-pomodoro"))
         {
             void Say(string what)
@@ -261,6 +265,39 @@ public partial class App : Application
                     DescribeDocks();
                 });
             });
+    }
+
+    void TestDrop(string exe, string file, string folder, Action<double, Action> after)
+    {
+        var dock = _dock!.Docks[0];
+        var item = _dock.Items.FirstOrDefault(i => _dock.Tracker.Windows.Any(w => i.Windows.Contains(w.Hwnd) && w.ExePath?.EndsWith(exe, StringComparison.OrdinalIgnoreCase) == true));
+        if (item == null || dock.GetItemScreenRect(item) is not { } r) { Log.Info("Drop test: no such item"); return; }
+        var files = new DataObject();
+        files.SetFileDropList(new System.Collections.Specialized.StringCollection { file });
+        var data = System.Runtime.InteropServices.Marshal.GetComInterfaceForObject<DataObject, System.Runtime.InteropServices.ComTypes.IDataObject>(files);
+        const uint leftButton = 1, copyMoveLink = 7;
+        void Finish(DropRelay relay, Native.POINT at, string what)
+        {
+            uint dropped = copyMoveLink;
+            relay.Drop(data, leftButton, at, ref dropped);
+            after(1.5, () => Log.Info($"Drop test: dropped on {what}, effect {dropped}, in folder {File.Exists(Path.Combine(folder, Path.GetFileName(file)))}, still at source {File.Exists(file)}"));
+        }
+        var pt = new Native.POINT { X = (r.Left + r.Right) / 2, Y = (r.Top + r.Bottom) / 2 };
+        uint effect = copyMoveLink;
+        dock.DropsForTest.DragEnter(data, leftButton, pt, ref effect);
+        Log.Info($"Drop test: over the icon, {item.Windows.Count} windows, effect {effect}");
+        after(1.2, () =>
+        {
+            var preview = _previews!.PreviewForTest;
+            Log.Info($"Drop test: after resting, picker open {preview != null}");
+            if (preview == null) { Finish(dock.DropsForTest, pt, "the icon"); return; }
+            dock.DropsForTest.DragLeave();
+            var tile = preview.TilesForTest().FirstOrDefault(t => string.Equals(ExplorerWindows.FolderOf(t.Window), folder, StringComparison.OrdinalIgnoreCase));
+            uint over = copyMoveLink;
+            preview.DropsForTest!.DragEnter(data, leftButton, tile.Centre, ref over);
+            Log.Info($"Drop test: over the folder's picture, effect {over}");
+            Finish(preview.DropsForTest, tile.Centre, "the picture");
+        });
     }
 
     static void StartCrashWatcher()

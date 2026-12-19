@@ -33,7 +33,8 @@ Harbor installs for the current user only and can be removed from Windows Settin
 - **Magnification** that follows your pointer smoothly, with real blurred glass behind the icons.
 - **A dock on every screen**, with the same apps on each, sized correctly even when your screens are scaled differently. You can limit it to the main screen in Settings.
 - **Clock and calendar** at the end of the dock. Hover for the time to the second and a month you can page through.
-- **Window previews**: hover a running app to see live pictures of its windows. Click one to switch to it, or use its X to close it.
+- **Window previews**: hover a running app to see live pictures of its windows, or click it when it has several. Click a picture to switch to that window, or use its X to close it.
+- **Drag and drop**: drop files on a folder, the Recycle Bin, or a program to open them with. Rest on any running app while dragging to bring its window forward.
 - **One icon per app**, however Windows labels its windows, and your taskbar pins are imported the first time you run it.
 - **Pomodoro timer**: a button in the dock opens a floating timer, at the top of the screen until you drag it somewhere else. At rest it's just a thin bar showing the time left; hover it for the full timer. You can turn it off in Settings.
 - **Now Playing tile** with album art. Click to play or pause, scroll to skip.
