@@ -25,6 +25,7 @@ public partial class App : Application
     SettingsWindow? _settingsWindow;
     PreviewController? _previews;
     PomodoroController? _pomodoro;
+    DesktopClicks? _desktopClicks;
     bool _shuttingDown, _restarting;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -119,6 +120,7 @@ public partial class App : Application
         Diag.Mark("previews");
         _dock.SettingsChanged += () => _previews.Enabled = _settings.Dock.WindowPreviews;
         _pomodoro = new PomodoroController(_settings, _dock);
+        _desktopClicks = new DesktopClicks();
 
         _tray = new TrayIcon();
         _tray.LeftClick += () => OpenSettings();
@@ -620,6 +622,7 @@ public partial class App : Application
             try { _settingsWindow?.Close(); } catch { }
             _previews?.Shutdown();
             _pomodoro?.Dispose();
+            _desktopClicks?.Dispose();
             _wallpaper?.Dispose();
             _dock?.Dispose();
             _tray?.Dispose();
